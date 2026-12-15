@@ -1,0 +1,3 @@
+tags:
+  golden:
+    description: Pixel comparisons. Generated on Windows; run there in CI.
