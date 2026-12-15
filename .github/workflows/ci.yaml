@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-and-test:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.38.6
+          cache: true
+
+      - name: Install packages
+        run: |
+          flutter pub get
+          (cd packages/wm_ui && flutter pub get)
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed --line-length 120 lib test packages/wm_ui/lib packages/wm_ui/test
+
+      - name: Analyze
+        run: |
+          flutter analyze --fatal-infos
+          (cd packages/wm_ui && flutter analyze --fatal-infos)
+
+      - name: Test app
+        run: flutter test
+
+      # Goldens are rendered on Windows (see below): font rasterisation
+      # differs between operating systems, so they are excluded here.
+      - name: Test components
+        working-directory: packages/wm_ui
+        run: flutter test --exclude-tags golden
+
+  goldens:
+    name: Golden tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.38.6
+          cache: true
+
+      - name: Golden tests
+        working-directory: packages/wm_ui
+        run: |
+          flutter pub get
+          flutter test --tags golden
